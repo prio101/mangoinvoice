@@ -2,64 +2,134 @@
 import React, { useState, useEffect } from 'react';
 
 import InvoiceForm from '../components/InvoiceForm';
+
 import { DownloadService } from '../services/downloadService';
+
+import { InvoiceService } from '../services/invoiceService';
+
+import { StorageService } from '../services/storageService';
 
 
 
 export default function InvoiceEditor({ invoiceId, onBack }) {
 
   const [invoice, setInvoice] = useState(null);
+
   const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+
+  const [isLoading, setIsLoading] = useState(true);
 
 
 
   useEffect(() => {
 
-    const stored = localStorage.getItem('invoices');
+    const loadInvoice = async () => {
 
-    if (stored) {
+      try {
 
-      const invoices = JSON.parse(stored);
+        const found = await InvoiceService.getInvoiceById(invoiceId);
 
-      const found = invoices.find((inv) => inv.id === invoiceId);
+        if (found) {
 
-      if (found) {
+          setInvoice(found);
 
-        setInvoice(found);
+        }
+
+      } catch (error) {
+
+        console.error('Error loading invoice:', error);
+
+      } finally {
+
+        setIsLoading(false);
 
       }
 
-    }
+    };
+
+
+
+    loadInvoice();
 
   }, [invoiceId]);
 
 
 
-  const handleSave = (updatedInvoice) => {
+  const handleSave = async (updatedInvoice) => {
 
-    const stored = localStorage.getItem('invoices');
+    try {
 
-    const invoices = stored ? JSON.parse(stored) : [];
+      await InvoiceService.updateInvoice(invoiceId, updatedInvoice);
 
-    const index = invoices.findIndex((inv) => inv.id === invoiceId);
+      onBack();
 
-    if (index !== -1) {
+    } catch (error) {
 
-      invoices[index] = updatedInvoice;
-
-      localStorage.setItem('invoices', JSON.stringify(invoices));
+      console.error('Error saving invoice:', error);
 
     }
-
-    onBack();
 
   };
 
 
 
+  const handleDownload = async (format) => {
+
+    try {
+
+      const logo = await StorageService.getItem('companyLogo');
+
+      switch (format) {
+
+        case 'json':
+
+          DownloadService.downloadJSON(invoice);
+
+          break;
+
+        case 'csv':
+
+          DownloadService.downloadCSV(invoice);
+
+          break;
+
+        case 'html':
+
+          DownloadService.downloadHTML(invoice, logo);
+
+          break;
+
+        case 'print':
+
+          DownloadService.printInvoice(invoice, logo);
+
+          break;
+
+      }
+
+      setShowDownloadMenu(false);
+
+    } catch (error) {
+
+      console.error('Error handling download:', error);
+
+    }
+
+  };
+
+
+
+  if (isLoading) {
+
+    return <div className="p-6 text-center">Loading...</div>;
+
+  }
+
+
+
   if (!invoice) {
 
-    return <div className="p-6">Loading...</div>;
+    return <div className="p-6 text-center">Invoice not found</div>;
 
   }
 
@@ -94,39 +164,25 @@ export default function InvoiceEditor({ invoiceId, onBack }) {
             {showDownloadMenu && (
               <div className="absolute top-12 left-0 mt-1 w-48 bg-white border border-gray-300 rounded-lg shadow-lg z-50">
                 <button
-                  onClick={() => {
-                    DownloadService.downloadJSON(invoice);
-                    setShowDownloadMenu(false);
-                  }}
+                  onClick={() => handleDownload('json')}
                   className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
                 >
                   Download as JSON
                 </button>
                 <button
-                  onClick={() => {
-                    DownloadService.downloadCSV(invoice);
-                    setShowDownloadMenu(false);
-                  }}
+                  onClick={() => handleDownload('csv')}
                   className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
                 >
                   Download as CSV
                 </button>
                 <button
-                  onClick={() => {
-                    const logo = localStorage.getItem('companyLogo');
-                    DownloadService.downloadHTML(invoice, logo);
-                    setShowDownloadMenu(false);
-                  }}
+                  onClick={() => handleDownload('html')}
                   className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
                 >
                   Download as HTML
                 </button>
                 <button
-                  onClick={() => {
-                    const logo = localStorage.getItem('companyLogo');
-                    DownloadService.printInvoice(invoice, logo);
-                    setShowDownloadMenu(false);
-                  }}
+                  onClick={() => handleDownload('print')}
                   className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 border-t"
                 >
                   Print Invoice

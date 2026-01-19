@@ -1,18 +1,23 @@
+/**
+ * Storage Service - Provides abstraction layer for data persistence
+ * Uses SQLite database via IPC in Electron environment
+ */
+
 export class StorageService {
-  static setItem(key, value) {
+  static async setItem(key, value) {
     try {
       const serialized = typeof value === 'string' ? value : JSON.stringify(value);
-      localStorage.setItem(key, serialized);
-      return true;
+      const result = await window.electron.ipcRenderer.invoke('db-set-item', { key, value: serialized });
+      return result;
     } catch (error) {
       console.error('Error saving to storage:', error);
       return false;
     }
   }
 
-  static getItem(key, parse = true) {
+  static async getItem(key, parse = true) {
     try {
-      const value = localStorage.getItem(key);
+      const value = await window.electron.ipcRenderer.invoke('db-get-item', { key });
       return value && parse ? JSON.parse(value) : value;
     } catch (error) {
       console.error('Error reading from storage:', error);
@@ -20,31 +25,33 @@ export class StorageService {
     }
   }
 
-  static removeItem(key) {
+  static async removeItem(key) {
     try {
-      localStorage.removeItem(key);
-      return true;
+      const result = await window.electron.ipcRenderer.invoke('db-remove-item', { key });
+      return result;
     } catch (error) {
       console.error('Error removing from storage:', error);
       return false;
     }
   }
 
-  static clear() {
+  static async clear() {
     try {
-      localStorage.clear();
-      return true;
+      const result = await window.electron.ipcRenderer.invoke('db-clear', {});
+      return result;
     } catch (error) {
       console.error('Error clearing storage:', error);
       return false;
     }
   }
 
-  static getAllKeys() {
-    const keys = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      keys.push(localStorage.key(i));
+  static async getAllKeys() {
+    try {
+      const keys = await window.electron.ipcRenderer.invoke('db-get-all-keys', {});
+      return keys;
+    } catch (error) {
+      console.error('Error getting all keys:', error);
+      return [];
     }
-    return keys;
   }
 }

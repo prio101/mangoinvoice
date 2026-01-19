@@ -1,11 +1,10 @@
 
 import React, { useState, useEffect } from 'react';
-
 import Dashboard from '../components/Dashboard';
-
 import InvoiceListing from '../components/InvoiceListing';
-
 import LogoUpload from '../components/LogoUpload';
+import { StorageService } from '../services/storageService';
+import { InvoiceService } from '../services/invoiceService';
 
 
 
@@ -17,25 +16,53 @@ export default function HomePage({ onEditInvoice }) {
 
   const [filter, setFilter] = useState({ customer: '', status: '' });
 
+  const [isLoading, setIsLoading] = useState(true);
+
 
 
   useEffect(() => {
 
-    // Load invoices from storage
+    // Load invoices and logo from database
 
-    const stored = localStorage.getItem('invoices');
+    const loadData = async () => {
 
-    if (stored) {
+      try {
 
-      setInvoices(JSON.parse(stored));
+        const storedInvoices = await InvoiceService.getAllInvoices();
 
-    }
+        setInvoices(storedInvoices);
+
+
+
+        const storedLogo = await StorageService.getItem('companyLogo');
+
+        if (storedLogo) {
+
+          setCompanyLogo(storedLogo);
+
+        }
+
+      } catch (error) {
+
+        console.error('Error loading data:', error);
+
+      } finally {
+
+        setIsLoading(false);
+
+      }
+
+    };
+
+
+
+    loadData();
 
   }, []);
 
 
 
-  const handleNewInvoice = () => {
+  const handleNewInvoice = async () => {
 
     const newInvoice = {
 
@@ -55,33 +82,57 @@ export default function HomePage({ onEditInvoice }) {
 
     };
 
-    setInvoices([newInvoice, ...invoices]);
+    try {
 
-    localStorage.setItem('invoices', JSON.stringify([newInvoice, ...invoices]));
+      const created = await InvoiceService.createInvoice(newInvoice);
 
-    onEditInvoice(newInvoice.id);
+      setInvoices([created, ...invoices]);
 
-  };
+      onEditInvoice(created.id);
 
+    } catch (error) {
 
+      console.error('Error creating invoice:', error);
 
-  const handleDeleteInvoice = (id) => {
-
-    const updated = invoices.filter((inv) => inv.id !== id);
-
-    setInvoices(updated);
-
-    localStorage.setItem('invoices', JSON.stringify(updated));
+    }
 
   };
 
 
 
-  const handleLogoUpload = (logoData) => {
+  const handleDeleteInvoice = async (id) => {
+
+    try {
+
+      await InvoiceService.deleteInvoice(id);
+
+      const updated = invoices.filter((inv) => inv.id !== id);
+
+      setInvoices(updated);
+
+    } catch (error) {
+
+      console.error('Error deleting invoice:', error);
+
+    }
+
+  };
+
+
+
+  const handleLogoUpload = async (logoData) => {
 
     setCompanyLogo(logoData);
 
-    localStorage.setItem('companyLogo', logoData);
+    try {
+
+      await StorageService.setItem('companyLogo', logoData);
+
+    } catch (error) {
+
+      console.error('Error saving logo:', error);
+
+    }
 
   };
 
@@ -104,6 +155,26 @@ export default function HomePage({ onEditInvoice }) {
     return true;
 
   });
+
+
+
+  if (isLoading) {
+
+    return (
+
+      <div className="min-h-screen bg-gray-50 p-6 flex items-center justify-center">
+
+        <div className="text-center">
+
+          <p className="text-gray-600">Loading...</p>
+
+        </div>
+
+      </div>
+
+    );
+
+  }
 
 
 

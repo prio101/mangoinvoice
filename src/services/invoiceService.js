@@ -1,100 +1,101 @@
+/**
+ * Invoice Service - Manages invoice data operations using SQLite database
+ */
+
 export class InvoiceService {
   static STORAGE_KEY = 'invoices';
 
-  static getAllInvoices() {
+  static async getAllInvoices() {
     try {
-      const data = localStorage.getItem(this.STORAGE_KEY);
-      return data ? JSON.parse(data) : [];
+      const invoices = await window.electron.ipcRenderer.invoke('db-get-all-invoices', {});
+      return invoices;
     } catch (error) {
       console.error('Error loading invoices:', error);
       return [];
     }
   }
 
-  static getInvoiceById(id) {
-    const invoices = this.getAllInvoices();
-    return invoices.find((inv) => inv.id === id);
-  }
-
-  static createInvoice(invoiceData) {
-    const invoices = this.getAllInvoices();
-    const newInvoice = {
-      ...invoiceData,
-      id: Date.now().toString(),
-      createdAt: new Date().toISOString(),
-    };
-    invoices.unshift(newInvoice);
-    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(invoices));
-    return newInvoice;
-  }
-
-  static updateInvoice(id, invoiceData) {
-    const invoices = this.getAllInvoices();
-    const index = invoices.findIndex((inv) => inv.id === id);
-    if (index !== -1) {
-      invoices[index] = { ...invoices[index], ...invoiceData, updatedAt: new Date().toISOString() };
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(invoices));
-      return invoices[index];
+  static async getInvoiceById(id) {
+    try {
+      const invoice = await window.electron.ipcRenderer.invoke('db-get-invoice-by-id', { id });
+      return invoice;
+    } catch (error) {
+      console.error('Error getting invoice:', error);
+      return null;
     }
-    return null;
   }
 
-  static deleteInvoice(id) {
-    const invoices = this.getAllInvoices();
-    const filtered = invoices.filter((inv) => inv.id !== id);
-    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(filtered));
-    return true;
+  static async createInvoice(invoiceData) {
+    try {
+      const newInvoice = {
+        ...invoiceData,
+        id: Date.now().toString(),
+        createdAt: new Date().toISOString(),
+      };
+      const result = await window.electron.ipcRenderer.invoke('db-create-invoice', newInvoice);
+      return result;
+    } catch (error) {
+      console.error('Error creating invoice:', error);
+      return null;
+    }
   }
 
-  static searchInvoices(query) {
-    const invoices = this.getAllInvoices();
-    return invoices.filter(
-      (inv) =>
-        inv.customer.toLowerCase().includes(query.toLowerCase()) ||
-        inv.invoiceNumber.toLowerCase().includes(query.toLowerCase()),
-    );
+  static async updateInvoice(id, invoiceData) {
+    try {
+      const updatedData = {
+        ...invoiceData,
+        updatedAt: new Date().toISOString(),
+      };
+      const result = await window.electron.ipcRenderer.invoke('db-update-invoice', { id, data: updatedData });
+      return result;
+    } catch (error) {
+      console.error('Error updating invoice:', error);
+      return null;
+    }
   }
 
-  static filterInvoices(filters = {}) {
-    let invoices = this.getAllInvoices();
-
-    if (filters.status) {
-      invoices = invoices.filter((inv) => inv.status === filters.status);
+  static async deleteInvoice(id) {
+    try {
+      const result = await window.electron.ipcRenderer.invoke('db-delete-invoice', { id });
+      return result;
+    } catch (error) {
+      console.error('Error deleting invoice:', error);
+      return false;
     }
-
-    if (filters.customer) {
-      invoices = invoices.filter((inv) =>
-        inv.customer.toLowerCase().includes(filters.customer.toLowerCase()),
-      );
-    }
-
-    if (filters.dateFrom) {
-      invoices = invoices.filter((inv) => new Date(inv.date) >= new Date(filters.dateFrom));
-    }
-
-    if (filters.dateTo) {
-      invoices = invoices.filter((inv) => new Date(inv.date) <= new Date(filters.dateTo));
-    }
-
-    return invoices;
   }
 
-  static getStatistics() {
-    const invoices = this.getAllInvoices();
-    const totalInvoices = invoices.length;
-    const totalAmount = invoices.reduce((sum, inv) => sum + inv.amount, 0);
-    const paidAmount = invoices
-      .filter((inv) => inv.status === 'paid')
-      .reduce((sum, inv) => sum + inv.amount, 0);
-    const pendingAmount = invoices
-      .filter((inv) => inv.status !== 'paid')
-      .reduce((sum, inv) => sum + inv.amount, 0);
+  static async searchInvoices(query) {
+    try {
+      const invoices = await window.electron.ipcRenderer.invoke('db-search-invoices', { query });
+      return invoices;
+    } catch (error) {
+      console.error('Error searching invoices:', error);
+      return [];
+    }
+  }
 
-    return {
-      totalInvoices,
-      totalAmount,
-      paidAmount,
-      pendingAmount,
-    };
+  static async filterInvoices(filters = {}) {
+    try {
+      const invoices = await window.electron.ipcRenderer.invoke('db-filter-invoices', filters);
+      return invoices;
+    } catch (error) {
+      console.error('Error filtering invoices:', error);
+      return [];
+    }
+  }
+
+  static async getStatistics() {
+    try {
+      const stats = await window.electron.ipcRenderer.invoke('db-get-statistics', {});
+      return stats;
+    } catch (error) {
+      console.error('Error getting statistics:', error);
+      return {
+        totalInvoices: 0,
+        totalAmount: 0,
+        paidAmount: 0,
+        pendingAmount: 0,
+      };
+    }
   }
 }

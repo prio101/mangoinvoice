@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 
 import { formatCurrency, groupByCustomer } from '../utils/helpers';
 import { DownloadService } from '../services/downloadService';
+import { StorageService } from '../services/storageService';
 
 
 
@@ -28,6 +29,52 @@ export default function InvoiceListing({ invoices, filter, onFilterChange, onEdi
           return acc;
 
         }, {});
+
+
+
+  const handleDownload = async (invoice, format) => {
+
+    try {
+
+      const logo = await StorageService.getItem('companyLogo');
+
+      switch (format) {
+
+        case 'json':
+
+          DownloadService.downloadJSON(invoice);
+
+          break;
+
+        case 'csv':
+
+          DownloadService.downloadCSV(invoice);
+
+          break;
+
+        case 'html':
+
+          DownloadService.downloadHTML(invoice, logo);
+
+          break;
+
+        case 'print':
+
+          DownloadService.printInvoice(invoice, logo);
+
+          break;
+
+      }
+
+      setOpenDropdown(null);
+
+    } catch (error) {
+
+      console.error('Error handling download:', error);
+
+    }
+
+  };
 
 
 
@@ -193,39 +240,25 @@ export default function InvoiceListing({ invoices, filter, onFilterChange, onEdi
                           {openDropdown === invoice.id && (
                             <div className="absolute right-0 mt-1 w-40 bg-white border border-gray-300 rounded-lg shadow-lg z-50">
                               <button
-                                onClick={() => {
-                                  DownloadService.downloadJSON(invoice);
-                                  setOpenDropdown(null);
-                                }}
+                                onClick={() => handleDownload(invoice, 'json')}
                                 className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
                               >
                                 Download as JSON
                               </button>
                               <button
-                                onClick={() => {
-                                  DownloadService.downloadCSV(invoice);
-                                  setOpenDropdown(null);
-                                }}
+                                onClick={() => handleDownload(invoice, 'csv')}
                                 className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
                               >
                                 Download as CSV
                               </button>
                               <button
-                                onClick={() => {
-                                  const logo = localStorage.getItem('companyLogo');
-                                  DownloadService.downloadHTML(invoice, logo);
-                                  setOpenDropdown(null);
-                                }}
+                                onClick={() => handleDownload(invoice, 'html')}
                                 className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
                               >
                                 Download as HTML
                               </button>
                               <button
-                                onClick={() => {
-                                  const logo = localStorage.getItem('companyLogo');
-                                  DownloadService.printInvoice(invoice, logo);
-                                  setOpenDropdown(null);
-                                }}
+                                onClick={() => handleDownload(invoice, 'print')}
                                 className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 border-t"
                               >
                                 Print Invoice
